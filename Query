@@ -1,0 +1,250 @@
+-- Mini_ECommerce Database
+create database Mini_ECommerce;
+
+-- using Mini_ECommerce Database
+use Mini_ECommerce;  
+
+
+-- --------------------customers table-----------------------
+create table customers(customer_id int auto_increment primary key,
+name varchar(200) not null, 
+email varchar(200));
+
+-- adding record to customers table
+INSERT INTO Customers (customer_id, name, email) VALUES
+(1, 'Alice Johnson', 'alice.johnson@example.com'),
+(2, 'Bob Smith', 'bob.smith@example.com'),
+(3, 'Charlie Davis', 'charlie.davis@example.com'),
+(4, 'Diana Miller', 'diana.miller@example.com'),
+(5, 'Ethan Brown', 'ethan.brown@example.com'),
+(6, 'Fiona Wilson', 'fiona.wilson@example.com'),
+(7, 'George Clark', 'george.clark@example.com'),
+(8, 'Hannah Lewis', 'hannah.lewis@example.com'),
+(9, 'Ian Walker', 'ian.walker@example.com'),
+(10, 'Julia Hall', 'julia.hall@example.com'),
+(11, 'Kevin Allen', 'kevin.allen@example.com'),
+(12, 'Laura Young', 'laura.young@example.com'),
+(13, 'Michael King', 'michael.king@example.com'),
+(14, 'Natalie Scott', 'natalie.scott@example.com'),
+(15, 'Oliver Adams', 'oliver.adams@example.com');
+
+-- show the details of the customers table
+select * from customers;
+
+-- --------------------products table-----------------------
+create table products(product_id int auto_increment primary key,
+name varchar(200) not null,
+price decimal(10,2),
+stock int);
+
+-- add record to the products table
+INSERT INTO Products (product_id, name, price, stock) VALUES
+(1, 'Wireless Mouse', 499.99, 50),
+(2, 'Mechanical Keyboard', 1299.50, 30),
+(3, 'USB-C Charger', 299.00, 100),
+(4, 'Bluetooth Headphones', 1599.75, 25),
+(5, 'Smartphone Stand', 199.99, 80),
+(6, 'External Hard Drive 1TB', 2499.00, 40),
+(7, 'Gaming Monitor 24-inch', 7999.99, 15),
+(8, 'Laptop Backpack', 899.00, 60),
+(9, 'Portable Power Bank', 699.50, 70),
+(10, 'HDMI Cable 2m', 149.99, 120),
+(11, 'Smartwatch', 4999.00, 20),
+(12, 'Desk Lamp LED', 349.00, 45),
+(13, 'Ergonomic Office Chair', 9999.00, 10),
+(14, 'Noise Cancelling Earbuds', 2999.50, 35),
+(15, 'Graphic Tablet', 5999.00, 18);
+
+
+-- show the details of the product table
+select * from products;
+
+-- --------------------orders table-----------------------
+create table orders(order_id int auto_increment primary key,
+customer_id int, foreign key(customer_id) references customers(customer_id),
+order_date date);
+
+-- add record to the orders table
+INSERT INTO Orders (order_id, customer_id, order_date) VALUES
+(1, 1, '2026-01-05'),
+(2, 2, '2026-01-06'),
+(3, 3, '2026-01-07'),
+(4, 4, '2026-01-08'),
+(5, 5, '2026-01-09'),
+(6, 6, '2026-01-10'),
+(7, 7, '2026-01-11'),
+(8, 8, '2026-01-12'),
+(9, 9, '2026-01-13'),
+(10, 10, '2026-01-14'),
+(11, 11, '2026-01-15'),
+(12, 12, '2026-01-16'),
+(13, 13, '2026-01-17'),
+(14, 14, '2026-01-18'),
+(15, 15, '2026-01-19');
+
+-- show the details of the orders table
+select * from orders;
+
+-- --------------------orderDetails table-----------------------
+create table orderDetails(order_id int,foreign key(order_id) references orders(order_id),
+product_id int, foreign key(product_id) references products(product_id),
+quantity int);
+
+-- add record to the orders table
+insert INTO OrderDetails (order_id, product_id, quantity) values
+(1, 1, 2),   -- Alice bought 2 Wireless Mice
+(2, 2, 1),   -- Bob bought 1 Mechanical Keyboard
+(3, 3, 3),   -- Charlie bought 3 USB-C Chargers
+(4, 4, 1),   -- Diana bought 1 Bluetooth Headphones
+(5, 5, 4),   -- Ethan bought 4 Smartphone Stands
+(6, 6, 1),   -- Fiona bought 1 External Hard Drive
+(7, 7, 2),   -- George bought 2 Gaming Monitors
+(8, 8, 1),   -- Hannah bought 1 Laptop Backpack
+(9, 9, 2),   -- Ian bought 2 Power Banks
+(10, 10, 5), -- Julia bought 5 HDMI Cables
+(11, 11, 1), -- Kevin bought 1 Smartwatch
+(12, 12, 2), -- Laura bought 2 Desk Lamps
+(13, 13, 1), -- Michael bought 1 Office Chair
+(14, 14, 2), -- Natalie bought 2 Earbuds
+(15, 15, 1); -- Oliver bought 1 Graphic Tablet
+
+
+
+-- show the details of the orderDetails table
+select * from orderDetails;
+
+-- --------------------PriceAudit table (needed for the audit trigger)-----------------------
+-- Drop the procedure placeOrder
+-- drop procedure placeOrder;
+DROP PROCEDURE IF EXISTS placeOrders;
+
+create table priceAudit( audit_id int auto_increment primary key,
+product_id int, foreign key(product_id) references products(product_id),
+old_price decimal(10,2),
+new_price decimal(10,2),
+change_date datetime);
+
+-- show the details of the priceAudit table
+select * from orderDetails;
+
+-- --------------------Stored Procedure: placeOrders-----------------------
+-- DROP PROCEDURE IF EXISTS PlaceOrders;
+
+DELIMITER $$
+
+CREATE PROCEDURE placeOrders(
+  IN p_customer_id INT,
+  IN p_product_id INT,
+  IN p_quantity INT,
+  OUT p_order_id INT,
+  INOUT p_total DECIMAL(10,2)
+)
+BEGIN
+  INSERT INTO Orders(customer_id, order_date)
+  VALUES (p_customer_id, CURDATE());
+
+  SET p_order_id = LAST_INSERT_ID();
+
+  INSERT INTO OrderDetails(order_id, product_id, quantity)
+  VALUES (p_order_id, p_product_id, p_quantity);
+
+  SELECT price * p_quantity INTO p_total
+  FROM Products
+  WHERE product_id = p_product_id;
+END$$
+
+DELIMITER ;
+
+-- --------------------Demo: Calling the Procedure-----------------------
+SET @cust_id = 1;
+SET @prod_id = 3;
+SET @qty = 2;
+SET @order_id = 0;
+SET @total = 0.00;
+
+CALL placeOrders(@cust_id, @prod_id, @qty, @order_id, @total);
+
+select @order_id as new_order_id, @total as total_amount;
+
+
+-- ---GROUP BY clause ---
+-- --------------------Total orders per customer--------------------
+select customer_id, COUNT(order_id) as total_orders
+from orders
+group by customer_id;
+
+-- --------------------Total quantity ordered per product--------------------
+select product_id, SUM(quantity) AS total_quantity
+from orderDetails
+group by product_id;
+
+
+-- ---HAVING clause---
+-- --------------------Products ordered more than 2 times--------------------
+
+select product_id, sum(quantity) as total_quantity
+from orderDetails 
+group by product_id
+having sum(quantity)>2;
+
+-- ---Subqueries---
+-- --------------------Customers who placed at least one order--------------------
+select name, email
+from customers 
+where customer_id in
+(select customer_id from orders);
+
+-- --------------------Customers who placed at least one order--------------------
+select name
+from products
+where product_id not in (
+    select product_id
+    from orderDetails);
+
+-- ---Window functions---
+-- ------------------Rank products by price--------------------
+select product_id, name,price,
+rank() over (Order by price desc) 
+as price_rank
+from products;
+
+-- ------------------Running total of order quantities------------------
+select product_id, order_id, quantity,
+sum(quantity) over(partition by product_id order by order_id) as total_order_running
+from orderDetails;
+
+-- ---Trigger---
+
+delimiter $$
+create trigger price_change
+before update on products
+for each row
+begin
+
+	if old.price <> new.price then 
+    insert into priceAudit (product_id, old_price, new_price, change_date)
+    values (old.product_id, old.price, new.price, now());
+    end if;
+end $$
+delimiter ; -- //space is mandatory
+ -- drop trigger if exists price_change;
+
+-- Tigger Test
+UPDATE products
+SET price = 700.00
+WHERE product_id = 9;
+
+SELECT * FROM priceAudit;
+
+-- View
+-- ------------------Customer order summary------------------
+drop view if exists customer_order_summary;
+create view customer_order_summary as 
+select c.customer_id,c.name,count(o.order_id) as total_orders
+from customers as c
+join orders as o
+on c.customer_id=o.customer_id
+group by c.customer_id, c.name; 
+
+
+
